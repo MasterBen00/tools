@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { useHandoff } from "@/composables/handoff";
+import { sendToTool, useHandoff } from "@/composables/handoff";
+import { jsonRecipeStorage, loadJsonRecipe } from "@/composables/jsonWorkflow";
+import { useRouter } from "vue-router";
 import { computed, defineComponent, h, ref, type Component, type PropType, type VNode } from "vue";
 import { dump } from "js-yaml";
 import { ClipboardPaste, Download, FileText, Trash2 } from "lucide-vue-next";
@@ -113,6 +115,15 @@ const outputs = computed(() => {
 });
 
 const currentOutput = computed(() => outputs.value[tab.value]);
+const router = useRouter();
+
+function startJsonWorkflow() {
+    const input = outputs.value.format;
+    if (!input) return;
+    const recipe = loadJsonRecipe(jsonRecipeStorage());
+    sendToTool("json-path", { input, path: recipe?.path ?? "$", workflow: true });
+    void router.push("/json-path");
+}
 
 function escapeHtml(s: string) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -186,6 +197,7 @@ useHandoff<{ input?: string }>("json-formatter", (p) => {
                 </select>
             </label>
             <label class="flex h-9 items-center gap-2"><input v-model="sortKeys" type="checkbox" class="checkbox" /> Sort keys</label>
+            <Btn size="sm" :disabled="!outputs.format" @click="startJsonWorkflow">Continue to JSONPath</Btn>
         </div>
 
         <div ref="editorGrid" class="grid gap-4 lg:grid-cols-2">
