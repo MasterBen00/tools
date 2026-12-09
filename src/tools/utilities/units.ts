@@ -88,6 +88,7 @@ export function findUnit(q: string): { cat: Cat; unit: Unit } | null {
 }
 
 export function convertUnit(v: number, cat: Cat, from: Unit, to: Unit) {
-    const base = cat.temp ? toC(v, from.id) : v * from.f;
-    return cat.temp ? fromC(base, to.id) : base / to.f;
+    if (from.id === to.id) return v;
+    if (cat.temp) return fromC(toC(v, from.id), to.id);
+    return v * (from.f / to.f);
 }

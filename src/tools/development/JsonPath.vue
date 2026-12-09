@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { useHandoff } from "@/composables/handoff";
+import { sendToTool, useHandoff } from "@/composables/handoff";
+import { jsonRecipeStorage, loadJsonRecipe, serializeJsonMatches } from "@/composables/jsonWorkflow";
+import { useRouter } from "vue-router";
 import { computed, ref } from "vue";
 import { ClipboardPaste, Sparkles } from "lucide-vue-next";
 import { JSONPath } from "jsonpath-plus";
@@ -25,6 +27,8 @@ const SAMPLE = JSON.stringify(
 const input = ref(SAMPLE);
 const path = ref("$.store.book[?(@.price < 10)].title");
 const view = ref<"values" | "paths">("values");
+const workflow = ref(false);
+const router = useRouter();
 
 const examples = [
     { p: "$.store.book[*].author", d: "All authors" },
@@ -49,28 +53,47 @@ const parsed = computed<{ value?: unknown; error?: string }>(() => {
 interface Hit { path: string; pointer: string; value: unknown }
 
 const result = computed<{ hits: Hit[]; error?: string }>(() => {
-    if (parsed.value.value === undefined || !path.value.trim()) return { hits: [] };
+    const query = path.value.trim();
+    const value = parsed.value.value;
+    if (value === undefined || !query) return { hits: [] };
+    // The library treats some falsy JSON roots as missing even when the root itself is the match.
+    if (query === "$") return { hits: [{ path: "$", pointer: "", value }] };
     try {
         // eval "safe" uses the library's own expression interpreter instead of JavaScript eval.
-        const res = JSONPath({ path: path.value.trim(), json: parsed.value.value as object, resultType: "all", eval: "safe", wrap: true }) as Hit[];
-        return { hits: res.map((r) => ({ path: r.path, pointer: r.pointer, value: r.value })) };
+        const res = JSONPath({ path: query, json: value as object, resultType: "all", eval: "safe", wrap: true }) as Hit[] | undefined;
+        return { hits: (res ?? []).map((r) => ({ path: r.path, pointer: r.pointer, value: r.value })) };
     } catch (e) {
         return { hits: [], error: (e as Error).message };
     }
 });
 
+const canValidate = computed(() => parsed.value.value !== undefined && !!path.value.trim() && !result.value.error);
+
 const output = computed(() => {
     const h = result.value.hits;
-    if (!h.length) return "";
-    return view.value === "values" ? JSON.stringify(h.map((x) => x.value), null, 2) : h.map((x) => x.path).join("\n");
+    if (!h.length && (!workflow.value || !canValidate.value)) return "";
+    return view.value === "values" ? serializeJsonMatches(h.map((x) => x.value)) : h.map((x) => x.path).join("\n");
 });
+
+function continueJsonWorkflow() {
+    if (!canValidate.value) return;
+    const recipe = loadJsonRecipe(jsonRecipeStorage());
+    sendToTool("json-schema-validator", {
+        input: serializeJsonMatches(result.value.hits.map(hit => hit.value)),
+        workflowPath: path.value.trim(),
+        schema: recipe?.schema ?? '{\n  "type": "array"\n}',
+    });
+    void router.push("/json-schema-validator");
+}
 
 async function paste() {
     input.value = await readClipboard();
 }
 
 // Input sent from the chat assistant.
-useHandoff<{ input?: string; path?: string }>("json-path", (p) => {
+useHandoff<{ input?: string; path?: string; workflow?: boolean }>("json-path", (p) => {
+    workflow.value = p.workflow === true;
+    if (workflow.value) view.value = "values";
     if (p.path) path.value = p.path;
     if (p.input != null) input.value = p.input;
 });
@@ -84,6 +107,10 @@ useHandoff<{ input?: string; path?: string }>("json-path", (p) => {
                 <button v-for="e in examples" :key="e.p" type="button" class="chip cursor-pointer hover:border-line-strong hover:text-fg" :title="e.p" @click="path = e.p">{{ e.d }}</button>
             </div>
             <Notice v-if="result.error" type="error" class="mt-3">{{ result.error }}</Notice>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+                <Btn size="sm" :disabled="!canValidate" @click="continueJsonWorkflow">Validate matched values</Btn>
+                <p v-if="workflow" class="text-sm text-muted">Matched values go to Schema Validator as a JSON array.</p>
+            </div>
         </Panel>
 
         <div class="grid gap-4 lg:grid-cols-2">

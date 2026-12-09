@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useHandoff } from "@/composables/handoff";
-import { cats, fmt, fromC, toC } from "./units";
+import { cats, convertUnit, fmt } from "./units";
 import { computed, nextTick, ref, watch } from "vue";
 import { Btn, CopyButton, Field, Notice, Panel, Tabs, ToolPage } from "@/components/ui";
 
@@ -20,9 +20,8 @@ const results = computed(() => {
     if (!Number.isFinite(v)) return [];
     const c = cat.value;
     const src = c.units.find((x) => x.id === from.value) ?? c.units[0];
-    const base = c.temp ? toC(v, src.id) : v * src.f;
     return c.units.map((x) => {
-        const out = c.temp ? fromC(base, x.id) : base / x.f;
+        const out = convertUnit(v, c, src, x);
         return { ...x, text: fmt(out), isFrom: x.id === src.id };
     });
 });
