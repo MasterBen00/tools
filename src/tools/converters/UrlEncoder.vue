@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { useHandoff } from "@/composables/handoff";
+import { sendToTool, useHandoff } from "@/composables/handoff";
 import { computed, ref } from "vue";
+import { useRouter } from "vue-router";
 import { ClipboardPaste, Plus, Sparkles, Trash2, X } from "lucide-vue-next";
 import {
     Btn,
@@ -17,6 +18,7 @@ type Tab = "encode" | "decode" | "parse";
 const tab = ref<Tab>("encode");
 const mode = ref<"component" | "full">("component");
 const input = ref("");
+const router = useRouter();
 
 const converted = computed<{ out: string; error?: string }>(() => {
     if (!input.value) return { out: "" };
@@ -38,6 +40,22 @@ const converted = computed<{ out: string; error?: string }>(() => {
         return { out: "", error: "Malformed URI sequence." };
     }
 });
+
+const decodedJson = computed(() => {
+    if (tab.value !== "decode" || !converted.value.out) return "";
+    try {
+        JSON.parse(converted.value.out);
+        return converted.value.out;
+    } catch {
+        return "";
+    }
+});
+
+function openJsonFormatter() {
+    if (!decodedJson.value) return;
+    sendToTool("json-formatter", { input: decodedJson.value, tab: "format" });
+    void router.push("/json-formatter");
+}
 
 // Parser
 interface Param {
@@ -212,6 +230,9 @@ useHandoff<{ tab?: Tab; input?: string }>("url-encoder", (p) => {
                             >Use as input</Btn
                         >
                         <CopyButton :text="converted.out" />
+                        <Btn v-if="decodedJson" size="sm" variant="ghost" @click="openJsonFormatter">
+                            Format JSON
+                        </Btn>
                     </template>
                     <div v-if="converted.error" class="p-4">
                         <Notice type="error">{{ converted.error }}</Notice>

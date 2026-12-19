@@ -180,8 +180,9 @@ function download() {
 }
 
 // Input sent from the chat assistant.
-useHandoff<{ input?: string }>("json-formatter", (p) => {
+useHandoff<{ input?: string; tab?: OutTab }>("json-formatter", (p) => {
     if (p.input != null) inputJson.value = p.input;
+    if (p.tab) tab.value = p.tab;
 });
 </script>
 
