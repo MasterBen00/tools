@@ -243,7 +243,7 @@ Vue 3 · TypeScript · Vite 8 · Vue Router 5 · Tailwind CSS 4 · VueUse · Luc
 
 ## Deployment
 
-Deployed on Cloudflare Pages at https://tools.baniamin.com (build command `yarn build`, output directory `dist`). A GitHub Pages workflow is also kept in `.github/workflows/deploy.yml`. Every tool has its own HTML file, so deep links return 200. Unknown paths get the `noindex` 404 page, which boots the app and redirects home.
+Deployed on Cloudflare Pages at https://tools.baniamin.com (build command `yarn build`, output directory `dist`). Cloudflare builds and publishes every push to `main`. Every tool has its own HTML file, so deep links return 200. Unknown paths get the `noindex` 404 page, which boots the app and redirects home.
 
 ## Author
 
